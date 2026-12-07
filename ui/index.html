@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>场馆预约助手</title>
+<style>
+  :root { color-scheme: light dark; --line: #d9d9e3; --accent: #6b3fa0; --ok: #1f8a4c; --warn: #b26b00; --bad: #b3261e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.55 "Microsoft YaHei", system-ui, sans-serif; background: #f6f5fa; color: #1c1b22; }
+  header { display: flex; align-items: baseline; gap: 12px; padding: 16px 22px; background: var(--accent); color: #fff; }
+  header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  header small { opacity: .85; }
+  main { display: grid; grid-template-columns: minmax(320px, 440px) 1fr; gap: 16px; padding: 16px 22px 28px; align-items: start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  h2 { margin: 0 0 10px; font-size: 15px; }
+  label.field { display: block; margin: 12px 0 0; }
+  [hidden] { display: none !important; }
+  label.field > span { display: block; font-size: 12px; color: #5b5966; margin-bottom: 4px; }
+  select, input[type=text], input[type=time], input[type=number] { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: inherit; font: inherit; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .chip { padding: 5px 9px; border: 1px solid var(--line); border-radius: 999px; background: #fff; cursor: pointer; font-size: 13px; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip:disabled { opacity: .45; cursor: not-allowed; }
+  .chip .ord { font-weight: 700; margin-right: 2px; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .hint { margin: 8px 0 0; font-size: 12px; color: #5b5966; }
+  .warn { color: var(--warn); }
+  .danger { color: var(--bad); font-weight: 600; }
+  .actions { display: flex; gap: 10px; margin-top: 16px; }
+  button { padding: 9px 18px; border-radius: 7px; border: 1px solid var(--line); background: #fff; font: inherit; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  #status { padding: 2px 10px; border-radius: 999px; background: #eee; font-size: 12px; }
+  #status.running { background: #e6f4ec; color: var(--ok); }
+  #status.done { background: #eef; color: #2b3fa0; }
+  #status.failed { background: #fdeaea; color: var(--bad); }
+  #log { margin: 0; padding: 10px 12px; height: 62vh; overflow: auto; background: #14131a; color: #d8d6e2; border-radius: 8px; font: 12px/1.5 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; word-break: break-word; }
+  #log .stderr { color: #ffb4a8; }
+  #log .system { color: #9ee6c2; }
+  .meta { font-size: 12px; color: #5b5966; margin-bottom: 8px; }
+  .task { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px 12px; margin-bottom: 10px; background: #fbfaff; }
+  .task-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+  .task-head .del { padding: 2px 10px; font-size: 12px; }
+  .task .field:first-of-type { margin-top: 8px; }
+  .task-order { color: var(--accent); }
+  .result { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; background: #fbfaff; }
+  .result .title { font-weight: 600; }
+  .result .line { font-size: 13px; color: #3f3d49; margin-top: 3px; }
+  .result .hold { margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: #fff7e6; color: #8a5a00; font-size: 13px; }
+  .result button { margin-top: 8px; }
+  .modal { position: fixed; inset: 0; background: rgba(20, 19, 26, .55); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 10; }
+  .modal .box { background: #fff; color: #1c1b22; border-radius: 10px; padding: 16px 18px; width: min(520px, 100%); box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+  .modal .box h2 { font-size: 16px; }
+  .modal .item { border-left: 3px solid var(--accent); padding: 2px 0 2px 10px; margin: 10px 0; }
+  .modal .item b { font-size: 15px; }
+  .modal .item .prio { font-size: 14px; color: #3f3d49; margin-top: 2px; }
+  .modal .kv { font-size: 13px; color: #5b5966; margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>场馆预约助手</h1>
+  <small>仙林校区 · 只约当天 · 只支付 0 元</small>
+  <span id="status">空闲</span>
+</header>
+<main>
+  <div>
+    <section>
+      <h2>预约任务</h2>
+      <div id="tasks"></div>
+      <div class="actions">
+        <button id="addTask" type="button">+ 添加任务</button>
+      </div>
+      <p class="hint">多个任务共用一次登录、各占一个标签页同时开抢（最多 4 个）；同一项目的不同时段写成两个任务。
+        每个任务里<b>点选时段的先后就是优先级</b>：先抢第一个，没抢到再抢第二个。</p>
+      <label class="field"><span>日期</span>
+        <input type="text" id="date" value="今天（脚本运行时自动确定）" disabled>
+      </label>
+      <label class="field" id="companionField" hidden><span>同伴（该项目的必填项，需已在网站同伴管理里添加）</span>
+        <input type="text" id="companion" placeholder="同伴姓名（先在网站“同伴管理”里添加）">
+      </label>
+      <label class="field"><span>开始方式</span>
+        <div class="chips" id="startModes">
+          <button class="chip on" type="button" data-start="scheduled">定时（到点开抢）</button>
+          <button class="chip" type="button" data-start="now">立即开始</button>
+        </div>
+      </label>
+      <label class="field" id="startAtField"><span>放场时刻（上海时间，默认 08:00；填已过点的时刻会自动安排到明天）</span>
+        <input type="time" id="startAt" value="08:00">
+      </label>
+      <p class="hint" id="startHint"></p>
+      <label class="field"><span>运行方式</span>
+        <div class="chips" id="modes">
+          <button class="chip on" type="button" data-mode="normal">正常预约</button>
+          <button class="chip" type="button" data-mode="dry">只读检查</button>
+          <button class="chip" type="button" data-mode="prepare">只填不提交</button>
+        </div>
+      </label>
+      <label class="field"><span>验证码</span>
+        <div class="chips" id="captchas">
+          <button class="chip on" type="button" data-captcha="auto">自动完成</button>
+          <button class="chip" type="button" data-captcha="off">全部人工</button>
+        </div>
+      </label>
+      <label class="field"><span>登录方式</span>
+        <div class="chips" id="logins">
+          <button class="chip" type="button" data-login="auto">用保存的账号密码自动登录</button>
+          <button class="chip on" type="button" data-login="manual">我来登录</button>
+        </div>
+      </label>
+      <div class="row">
+        <label class="field"><span>人工等待上限（秒）</span>
+          <input type="number" id="humanTimeout" value="600" min="1" max="3600">
+        </label>
+        <label class="field"><span>结束后保持打开（秒，留空按运行方式默认）</span>
+          <input type="number" id="holdOpen" min="0" max="86400" placeholder="只读30 / 只填600 / 出错120">
+        </label>
+      </div>
+      <p class="hint danger" id="proxyHint">开始前先关掉系统代理：VPN 关了也要把代理服务一起关，否则浏览器打不开预约网站（会报 ERR_PROXY_CONNECTION_FAILED）。</p>
+      <div class="actions">
+        <button class="primary" id="start">开始抢场</button>
+        <button id="stop">停止</button>
+      </div>
+      <p class="hint warn" id="tip"></p>
+    </section>
+  </div>
+  <section>
+    <div class="meta" id="meta">日志会实时显示在这里。</div>
+    <div class="result" id="result" hidden></div>
+    <pre id="log"></pre>
+  </section>
+</main>
+
+<div class="modal" id="confirm" hidden role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="box">
+    <h2 id="confirmTitle">确认开始抢场</h2>
+    <div id="confirmBody"></div>
+    <p class="hint danger">确认系统代理已关（VPN 关了也要关掉代理服务），否则浏览器打不开预约网站。</p>
+    <div class="actions">
+      <button class="primary" id="confirmOk" type="button">确认开始</button>
+      <button id="confirmCancel" type="button">取消</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 一个任务＝一个项目 + 若干时段（按点选先后排优先级）。多个任务交给脚本并行抢，控制台只负责拼参数与显示结果。
+  const PROJECT_OPTIONS = [
+    ['gym', '一层健身房（129）'],
+    ['pingpong', '乒乓球（124）'],
+    ['badminton', '羽毛球（120）'],
+    ['treadmill', '跑步机（125）'],
+    ['tennis', '室外网球场（153）']
+  ];
+  // 格子长度与可选时段窗口都随项目变（站点规则）：跑步机按 0.5 小时订，其余按 1 小时；
+  // 健身房/跑步机 11:00 起，乒乓球/羽毛球/网球 16:00 起。真正的来源是 /api/state 的 slotMinutes / slotWindows。
+  const slotMinutes = {gym: 60, pingpong: 60, badminton: 60, treadmill: 30, tennis: 60};
+  const slotWindows = {
+    gym: {start: '11:00', end: '22:00'},
+    pingpong: {start: '16:00', end: '22:00'},
+    badminton: {start: '16:00', end: '22:00'},
+    treadmill: {start: '11:00', end: '22:00'},
+    tennis: {start: '16:00', end: '22:00'}
+  };
+  const maxSlots = project => (project === 'treadmill' ? 2 : 4); // 站点：跑步机每人每天最多 2 个连续时段
+  const ORD = ['①', '②', '③', '④'];
+  const tasks = [];
+  const state = {mode: 'normal', captcha: 'auto', login: 'manual', startMode: 'scheduled', lastId: 0, running: false, exitCode: null, summary: null, maxTasks: 4, companionProjects: ['pingpong', 'badminton'], companionDefault: ''};
+  const $ = id => document.getElementById(id);
+  const clock = minutes => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  const toMinutes = value => { const [hour, minute] = String(value).split(':').map(Number); return hour * 60 + minute; };
+  const shanghaiNowMinutes = () => {
+    const [hour, minute] = new Intl.DateTimeFormat('en-GB', {timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'})
+      .format(new Date()).split(':').map(Number);
+    return hour * 60 + minute;
+  };
+  const windowOf = project => slotWindows[project] ?? {start: '09:00', end: '22:00'};
+  const stepOf = project => slotMinutes[project] ?? 60;
+
+  function slotLabels(project) {
+    const step = stepOf(project);
+    const window = windowOf(project);
+    const out = [];
+    for (let start = toMinutes(window.start); start + step <= toMinutes(window.end); start += step) out.push(`${clock(start)}-${clock(start + step)}`);
+    return out;
+  }
+
+  /** 已过点的格子不必再让人点：立即开始＝此刻；定时开始若在今天晚些时候，则以那个时刻为准；已过点则按明天算，不做灰化。 */
+  function slotBaseMinutes() {
+    const now = shanghaiNowMinutes();
+    if (state.startMode === 'now') return now;
+    const scheduled = toMinutes($('startAt').value || '08:00');
+    return scheduled > now ? scheduled : 0;
+  }
+  const isPast = label => toMinutes(label.slice(6)) <= slotBaseMinutes();
+
+  function addTask(project = 'gym', times = []) {
+    if (tasks.length >= state.maxTasks) return;
+    tasks.push({project, times: [...times], startAt: ''});
+    renderTaskList();
+    renderSlots();
+    render();
+  }
+
+  function renderTaskList() {
+    const box = $('tasks');
+    box.textContent = '';
+    tasks.forEach((task, index) => {
+      const card = document.createElement('div');
+      card.className = 'task';
+      card.dataset.index = String(index);
+
+      const head = document.createElement('div');
+      head.className = 'task-head';
+      const name = document.createElement('b');
+      name.textContent = `任务 ${index + 1}`;
+      head.append(name);
+      if (tasks.length > 1) {
+        const remove = document.createElement('button');
+        remove.className = 'del';
+        remove.type = 'button';
+        remove.textContent = '删除';
+        remove.onclick = () => { if (state.running) return; tasks.splice(index, 1); renderTaskList(); renderSlots(); render(); };
+        head.append(remove);
+      }
+      card.append(head);
+
+      const projectField = document.createElement('label');
+      projectField.className = 'field';
+      const projectSpan = document.createElement('span');
+      projectSpan.textContent = '项目';
+      const select = document.createElement('select');
+      select.className = 'task-project';
+      for (const [value, text] of PROJECT_OPTIONS) {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = text;
+        select.append(option);
+      }
+      select.value = task.project;
+      select.onchange = () => {
+        if (state.running) { select.value = task.project; return; }
+        task.project = select.value;
+        renderSlots();
+        render();
+      };
+      projectField.append(projectSpan, select);
+      card.append(projectField);
+
+      const slotField = document.createElement('label');
+      slotField.className = 'field';
+      const slotSpan = document.createElement('span');
+      slotSpan.className = 'task-slot-hint';
+      const chips = document.createElement('div');
+      chips.className = 'chips task-slots';
+      slotField.append(slotSpan, chips);
+      card.append(slotField);
+
+      const order = document.createElement('p');
+      order.className = 'hint task-order';
+      card.append(order);
+
+      box.append(card);
+    });
+  }
+
+  function renderSlots() {
+    for (const card of $('tasks').querySelectorAll('.task')) {
+      const task = tasks[Number(card.dataset.index)];
+      const labels = slotLabels(task.project);
+      task.times = task.times.filter(time => labels.includes(time) && !isPast(time));
+      const chips = card.querySelector('.task-slots');
+      chips.textContent = '';
+      for (const label of labels) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'chip';
+        button.dataset.slot = label;
+        button.textContent = label;
+        if (isPast(label)) button.dataset.past = '1';
+        button.onclick = () => {
+          if (state.running || isPast(label)) return;
+          const at = task.times.indexOf(label);
+          if (at >= 0) task.times.splice(at, 1);
+          else if (task.times.length >= maxSlots(task.project)) return;
+          else task.times.push(label);
+          render();
+        };
+        chips.append(button);
+      }
+      const window = windowOf(task.project);
+      card.querySelector('.task-slot-hint').textContent =
+        `${projectName(task.project)} · 可选 ${window.start}–${window.end}（${stepOf(task.project) === 30 ? '半小时' : '1 小时'}一格）`;
+    }
+  }
+
+  // 脚本收尾会打一条 `本次结果 {...}`，服务端抓成 state.summary，这里渲染成结论卡片：
+  // 只看日志流看不出“到底成了没成”，尤其只读检查和只填不提交；多任务时按任务一行。
+  const RESULT_LABELS = {success: '预约成功', partial: '部分时段预约成功', fully_booked: '都没抢到', no_booking: '没有约到',
+    needs_manual: '已提交但没核验完，需要人工核对', book_failed: '重试用尽，这些时段没约上',
+    dry_run: '只读检查完成（未选场、未提交、未支付）', prepared: '表单已填好，还没提交', stopped: '已停止', error: '出错停止'};
+  const projectName = key => (PROJECT_OPTIONS.find(option => option[0] === key) || [, key])[1];
+  const entryText = entry => [entry.time, entry.court, entry.status].filter(Boolean).join(' · ');
+  function renderResult() {
+    const box = $('result');
+    const summary = state.summary;
+    if (!summary) { box.hidden = true; box.textContent = ''; return; }
+    box.hidden = false;
+    box.textContent = '';
+    const taskList = Array.isArray(summary.tasks) ? summary.tasks : [];
+    const title = document.createElement('div');
+    title.className = 'title';
+    const countText = taskList.length > 1 ? `${taskList.length} 个任务｜` : '';
+    title.textContent = `本次结果：${countText}${RESULT_LABELS[summary.result] || summary.result || '（未知）'}`;
+    box.append(title);
+    if (taskList.length) {
+      for (const task of taskList) {
+        const line = document.createElement('div');
+        line.className = 'line';
+        const detail = (task.结果 || []).map(entryText).join('；');
+        line.textContent = [task.项目 || task.projectKey, detail, task.错误 ? `错误：${task.错误}` : ''].filter(Boolean).join('｜');
+        box.append(line);
+      }
+    } else {
+      const line = document.createElement('div');
+      line.className = 'line';
+      const detail = (summary.entries || []).map(entryText).join('；');
+      line.textContent = [summary.project, detail].filter(Boolean).join('｜');
+      box.append(line);
+    }
+    if (summary.failure) {
+      const failure = document.createElement('div');
+      failure.className = 'line';
+      failure.textContent = `原因：${summary.failure}`;
+      box.append(failure);
+    }
+    if (summary.holdSeconds > 0 && state.running) {
+      const hold = document.createElement('div');
+      hold.className = 'hold';
+      hold.textContent = `${summary.hint || '运行已结束'}。浏览器还开着，请你手动完成（例如点“提交”），之后点下面的按钮关掉浏览器。`;
+      const done = document.createElement('button');
+      done.className = 'primary';
+      done.textContent = '结束运行（关闭浏览器）';
+      done.onclick = () => $('stop').onclick();
+      box.append(hold, done);
+    }
+  }
+
+  function render() {
+    for (const card of $('tasks').querySelectorAll('.task')) {
+      const task = tasks[Number(card.dataset.index)];
+      const atCap = task.times.length >= maxSlots(task.project);
+      for (const chip of card.querySelectorAll('.chip')) {
+        const at = task.times.indexOf(chip.dataset.slot);
+        chip.classList.toggle('on', at >= 0);
+        chip.textContent = at >= 0 ? `${ORD[at]} ${chip.dataset.slot}` : chip.dataset.slot;
+        // 到上限后把没选的格子置灰：不然点了没反应，用户不知道是站点规则限制的。
+        chip.disabled = state.running || chip.dataset.past === '1' || (atCap && at < 0);
+      }
+      const order = card.querySelector('.task-order');
+      if (!task.times.length) order.textContent = '还没选时段：点上面的格子，点选的先后就是优先级（先抢第一个）。';
+      else order.textContent = `按这个顺序抢：${task.times.map((time, at) => `${ORD[at]}${time}`).join('，')}${task.times.length > 1 ? '（前一个没抢到才轮到下一个）' : ''}`;
+      card.querySelector('.task-project').disabled = state.running;
+    }
+    for (const chip of $('startModes').children) chip.classList.toggle('on', chip.dataset.start === state.startMode);
+    for (const chip of $('modes').children) chip.classList.toggle('on', chip.dataset.mode === state.mode);
+    for (const chip of $('captchas').children) chip.classList.toggle('on', chip.dataset.captcha === state.captcha);
+    for (const chip of $('logins').children) chip.classList.toggle('on', chip.dataset.login === state.login);
+    $('startAtField').hidden = state.startMode !== 'scheduled';
+    $('startHint').textContent = state.startMode === 'scheduled'
+      ? '到点开抢：脚本会提前 2 秒开始盯表、放场那一刻立刻提交（填的时刻已过点则自动安排到明天）。'
+      : '立即开始：现在就去读表选场提交（会忽略上面的放场时刻）。';
+    const needsCompanion = tasks.some(task => state.companionProjects.includes(task.project));
+    $('companionField').hidden = !needsCompanion;
+    // 本机常用同伴（config.local.json，不进版本库）只作预填，随时可以改。
+    if (needsCompanion && state.companionDefault && !$('companion').value) $('companion').value = state.companionDefault;
+    const empty = tasks.find(task => task.times.length === 0);
+    const ready = tasks.length > 0 && !empty;
+    $('addTask').disabled = state.running || tasks.length >= state.maxTasks;
+    $('start').disabled = state.running || !ready;
+    $('stop').disabled = !state.running;
+    const badge = $('status');
+    const stopped = state.summary?.stopped === true;
+    const failed = state.exitCode !== null && state.exitCode !== 0;
+    badge.className = state.running ? 'running' : state.exitCode === null ? '' : (stopped || failed) ? 'failed' : 'done';
+    badge.textContent = state.running ? '运行中'
+      : state.exitCode === null ? '空闲'
+      : stopped ? '已停止'
+      : state.exitCode === 0 ? '已完成' : `已停止（退出码 ${state.exitCode}）`;
+    const capped = tasks.find(task => task.times.length >= maxSlots(task.project));
+    $('tip').textContent = empty
+      ? (empty.project === 'treadmill' ? '每个任务都至少要选一个半小时时段（例如 20:00-20:30）。' : '每个任务都至少要选一个时段。')
+      : capped ? `${projectName(capped.project)}最多选 ${maxSlots(capped.project)} 个时段（站点规则），要换别的时段先把已选的取消掉。`
+      : '';
+    renderResult();
+  }
+
+  $('startModes').onclick = event => { const chip = event.target.closest('.chip'); if (chip && !state.running) { state.startMode = chip.dataset.start; renderSlots(); render(); } };
+  $('modes').onclick = event => { const chip = event.target.closest('.chip'); if (chip && !state.running) { state.mode = chip.dataset.mode; render(); } };
+  $('captchas').onclick = event => { const chip = event.target.closest('.chip'); if (chip && !state.running) { state.captcha = chip.dataset.captcha; render(); } };
+  $('logins').onclick = event => { const chip = event.target.closest('.chip'); if (chip && !state.running) { state.login = chip.dataset.login; render(); } };
+  $('startAt').onchange = () => render();
+  $('addTask').onclick = () => addTask();
+
+  function append(lines) {
+    const log = $('log');
+    const nearBottom = log.scrollTop + log.clientHeight > log.scrollHeight - 40;
+    for (const line of lines) {
+      const span = document.createElement('span');
+      span.className = line.stream;
+      span.textContent = line.text + '\n';
+      log.append(span);
+      state.lastId = Math.max(state.lastId, line.id);
+    }
+    if (nearBottom) log.scrollTop = log.scrollHeight;
+  }
+
+  // 控制台可能正在重启：连续几轮拿不到状态就在 meta 上明说，别让用户对着冻结的日志以为还在跑。
+  let pollFailures = 0;
+  function notePoll(ok) {
+    pollFailures = ok ? 0 : pollFailures + 1;
+    if (pollFailures === 3) $('meta').textContent = '控制台连接已断开（日志已冻结）：请确认 npm run ui 的窗口还开着，然后刷新本页。';
+  }
+
+  async function pollState() {
+    try {
+      const reply = await (await fetch('/api/state')).json();
+      notePoll(true);
+      state.running = reply.running;
+      state.exitCode = reply.exitCode;
+      state.summary = reply.summary || null;
+      if (reply.maxTasks) state.maxTasks = reply.maxTasks;
+      if (reply.companionDefault !== undefined) state.companionDefault = reply.companionDefault;
+      if (Array.isArray(reply.companionProjects)) state.companionProjects = reply.companionProjects;
+      let changed = false;
+      if (reply.slotMinutes) {
+        for (const [key, value] of Object.entries(reply.slotMinutes)) {
+          if (slotMinutes[key] !== value) { slotMinutes[key] = value; changed = true; }
+        }
+      }
+      if (reply.slotWindows) {
+        for (const [key, value] of Object.entries(reply.slotWindows)) {
+          if (!slotWindows[key] || slotWindows[key].start !== value.start || slotWindows[key].end !== value.end) { slotWindows[key] = value; changed = true; }
+        }
+      }
+      if (changed) renderSlots();
+      if (reply.params) {
+        const list = (reply.params.tasks || []).map(task => `${task.label || task.project} ${task.times.join('、')}`);
+        const modeText = list.length > 1 ? `${list.length} 个任务并行` : (reply.params.startAt ? `定时 ${reply.params.startAt}` : '立即开始');
+        $('meta').textContent = `上次启动：${list.join('；') || '（无任务）'} · ${modeText}${reply.params.dryRun ? '（只读检查）' : ''}`;
+      }
+    } catch { notePoll(false); }
+    render();
+  }
+
+  async function pollLogs() {
+    try {
+      const reply = await (await fetch(`/api/logs?after=${state.lastId}`)).json();
+      notePoll(true);
+      if (reply.lines.length) append(reply.lines);
+    } catch { notePoll(false); }
+  }
+
+  /** 所有入口共用这一份参数：确认弹窗里显示的就是真正会发出去的东西。 */
+  function buildPayload() {
+    const scheduled = state.startMode === 'scheduled';
+    const startAt = scheduled ? ($('startAt').value || '08:00') : '';
+    return {
+      tasks: tasks.map(task => ({project: task.project, times: [...task.times], startAt})),
+      companion: $('companion').value.trim(),
+      dryRun: state.mode === 'dry',
+      prepareOnly: state.mode === 'prepare',
+      captcha: state.captcha,
+      autoLogin: state.login === 'auto',
+      humanTimeout: Number($('humanTimeout').value) || 600,
+      holdOpen: $('holdOpen').value === '' ? null : Number($('holdOpen').value)
+    };
+  }
+
+  function openConfirm() {
+    const body = buildPayload();
+    if (!body.tasks.length || body.tasks.some(task => task.times.length === 0)) return;
+    const box = $('confirmBody');
+    box.textContent = '';
+    body.tasks.forEach((task, index) => {
+      const item = document.createElement('div');
+      item.className = 'item';
+      const title = document.createElement('b');
+      title.textContent = `${body.tasks.length > 1 ? `任务 ${index + 1}｜` : ''}${projectName(task.project)}`;
+      const prio = document.createElement('div');
+      prio.className = 'prio';
+      prio.textContent = `要抢：${task.times.map((time, at) => `${ORD[at]}${time}`).join('，')}`;
+      item.append(title, prio);
+      box.append(item);
+    });
+    const kv = document.createElement('div');
+    kv.className = 'kv';
+    const modeText = state.mode === 'dry' ? '只读检查（不选场、不提交）' : state.mode === 'prepare' ? '只填不提交' : '正常预约';
+    kv.textContent = `日期：今天 · 开始方式：${state.startMode === 'scheduled' ? `定时 ${body.tasks[0].startAt}` : '立即'} · 运行方式：${modeText}`
+      + ($('companionField').hidden ? '' : ` · 同伴：${$('companion').value.trim() || '（本机默认）'}`);
+    box.append(kv);
+    $('confirm').hidden = false;
+    $('confirmOk').focus();
+  }
+
+  const closeConfirm = () => { $('confirm').hidden = true; };
+  $('start').onclick = () => openConfirm();
+  $('confirmCancel').onclick = closeConfirm;
+  $('confirmOk').onclick = () => { closeConfirm(); startTask(); };
+  $('confirm').onclick = event => { if (event.target === $('confirm')) closeConfirm(); };
+
+  async function startTask() {
+    const body = buildPayload();
+    if (!body.tasks.length || body.tasks.some(task => task.times.length === 0)) return;
+    $('log').textContent = '';
+    state.lastId = 0;
+    $('tip').textContent = '正在启动…';
+    try {
+      const response = await fetch('/api/start', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+      const reply = await response.json();
+      if (reply.error) alert(reply.error);
+    } catch (error) {
+      alert(`无法连接控制台：${error.message}。请确认 npm run ui 的窗口还开着。`);
+    }
+    await pollState();
+  }
+
+  $('stop').onclick = async () => {
+    try {
+      const response = await fetch('/api/stop', {method: 'POST'});
+      const reply = await response.json();
+      if (reply.error) alert(reply.error);
+    } catch (error) {
+      alert(`无法连接控制台：${error.message}`);
+    }
+    await pollState();
+  };
+
+  addTask('gym', ['20:00-21:00']);
+  render();
+  pollState();
+  pollLogs();
+  setInterval(pollState, 1500);
+  setInterval(pollLogs, 800);
+</script>
+</body>
+</html>

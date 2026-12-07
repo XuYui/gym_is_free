@@ -1,0 +1,41 @@
+node_modules/
+.browser-profile/
+.run-lock
+logs/
+ui/.stop
+
+credentials/
+
+# 旧的 V2 并行实现留下的运行态（账本与 Chrome 登录态），按凭据处理，不入版本库。
+/.v2-state/
+
+# Local evidence, browser captures, and workspace backups.
+/headers.txt
+/.local-backups/
+/test/_*.mjs
+!/test/_cancel-order.mjs
+
+# 现场探针与提交信息用的临时文件：都不该进版本库（曾误提交过一次 .commit-gate.txt）。
+/.tmp-*
+/.commit-*.txt
+
+# Local reference checkout, dependencies, and captured test fixtures.
+/YliGoodReservation/
+/captcha_bridge/vendor/
+/captcha_bridge/samples/
+__pycache__/
+*.pyc
+
+# Historical local records may contain personal details and machine-specific paths.
+/场地预约完整流程.md
+/场地预约操作记录.md
+/环境修复记录.md
+/自动预约使用说明.md
+
+.env
+.env.*
+!.env.example
+*.dpapi
+
+# 本机私有配置（常用同伴、外部识别项目目录）：只留 example 进版本库。
+/config.local.json

@@ -1,0 +1,22 @@
+# 验证码识别服务（captcha_bridge/solve_server.py）的依赖。
+# 不装也能用：服务起不来、或认不出来时转人工——你在浏览器窗口里点完字/拖完滑块，脚本在同一次尝试里接着往下走。
+#
+# 两个模块各自要什么：
+#   · 文字点选（POST /solve）      → 下面的 ddddocr + 一个外部识别项目目录
+#   · 滑块拼图（POST /solve-slider）→ 下面的 No-Puzzle-Captcha
+# 注意：外部识别项目目录没配的话，服务会在启动时直接报错退出，两个模块都会退回人工。
+#
+# 外部识别项目目录：里面有 src/utils/yolo_onnx.py 和 model/best_v3.onnx 这类文件。
+# 路径用环境变量 TEXT_SELECT_CAPTCHA_DIR，或仓库根目录 config.local.json 里的 captchaSolverDir 指定；
+# 源码里不写死本机路径。示例见 config.local.example.json。
+#
+# 仓库不带 captcha_bridge/vendor/（本机缓存，约 85MB）：目录存在时会优先用里面那份，
+# 不存在就用这里 pip 装的版本。
+
+numpy
+opencv-python
+onnxruntime
+
+# 包名取自各自 dist-info 里的 Name 字段（PyPI 上就这么搜）：
+ddddocr==1.6.1
+No-Puzzle-Captcha==1.1.1

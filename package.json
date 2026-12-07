@@ -1,0 +1,17 @@
+{
+  "name": "nju-court-helper",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "南京大学场馆预约助手：定时、多时段预约，文字点选验证码自动完成",
+  "scripts": {
+    "ui": "node ui/server.mjs",
+    "reserve": "node reserve.mjs",
+    "test": "node --test --test-isolation=none test/*.test.mjs",
+    "test:browser": "node test/browser-smoke.mjs",
+    "check:anchors": "node tools/check-doc-anchors.mjs"
+  },
+  "engines": { "node": ">=22.15.0" },
+  "dependencies": { "playwright": "^1.56.1" },
+  "devDependencies": { "jsdom": "^26.1.0" }
+}
