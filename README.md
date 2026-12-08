@@ -159,6 +159,7 @@ npm run check:anchors    # 检查文档里 #L 行锚点是否还对得上代码
 
 ## 更多文档
 
+- [docs/setup-on-new-machine.md](docs/setup-on-new-machine.md)：**换一台新机器**时按这份配（装什么、配什么、踩过的坑；给 agent 也给人）
 - [docs/architecture.md](docs/architecture.md)：模块地图，按"要改什么"排
 - [docs/site-map.md](docs/site-map.md)：从登录到支付，每一页的入口、URL、关键 DOM 与项目 id
 - [docs/troubleshooting.md](docs/troubleshooting.md)：出问题先看这里
