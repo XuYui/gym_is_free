@@ -19,12 +19,24 @@
 
 ## 安装
 
+**先自检**：双击仓库根目录的 `检查环境.cmd`（不需要 Node），它逐项告诉你缺什么、给出安装命令。干净机器上通常要先装 Git 与 Node ≥ 22.15：
+
+```powershell
+winget install --id Git.Git -e
+winget install --id OpenJS.NodeJS.LTS -e        # 装完关掉终端重开
+```
+
+然后：
+
 ```powershell
 git clone https://github.com/xiaolu7096/gym_is_free.git
 cd gym_is_free
-npm install
+npm install                        # 会下载 playwright 与它自带的浏览器（约 200MB）
+npm test                           # 期望 0 失败
 npx playwright install chromium    # 只用系统 Chrome 的话可以跳过
 ```
+
+没有 winget / 没有管理员权限 / 下载慢的替代做法（便携版、用户级安装、npm 镜像、跳过浏览器下载）见 [新机器上手](docs/setup-on-new-machine.md) 第 1 节。
 
 保存登录信息（学号 + 密码，用 DPAPI 加密后存在本机 `credentials/`，不会进 Git）：
 
@@ -159,7 +171,7 @@ npm run check:anchors    # 检查文档里 #L 行锚点是否还对得上代码
 
 ## 更多文档
 
-- [docs/setup-on-new-machine.md](docs/setup-on-new-machine.md)：**换一台新机器**时按这份配（装什么、配什么、踩过的坑；给 agent 也给人）
+- [docs/setup-on-new-machine.md](docs/setup-on-new-machine.md)：**换一台新机器**（哪怕是干净系统）时按这份配：先跑 `检查环境.cmd` 自检，再按第 1 节装依赖、配配置、对故障表
 - [docs/architecture.md](docs/architecture.md)：模块地图，按"要改什么"排
 - [docs/site-map.md](docs/site-map.md)：从登录到支付，每一页的入口、URL、关键 DOM 与项目 id
 - [docs/troubleshooting.md](docs/troubleshooting.md)：出问题先看这里

@@ -1,6 +1,6 @@
-# 场地预约助手：项目交接
+﻿# 场地预约助手：项目交接
 
-先读 [架构](docs/architecture.md)（开头有一张按“要改什么”排的模块地图）、[排障索引](docs/troubleshooting.md)、[施工笔记](docs/handoff-notes.md)（站点行为、沙箱权限、并发与验收的踩坑经验）、[新机器上手](docs/setup-on-new-machine.md)（换一台机器怎么装、怎么配、常见坑）与[站点地图](docs/site-map.md)（从登录到支付每一页的入口、URL、关键 DOM 和项目 id 表）。以当前代码为准；历史实测不代表现行逻辑，也不构成真实操作授权。
+先读 [架构](docs/architecture.md)（开头有一张按“要改什么”排的模块地图）、[排障索引](docs/troubleshooting.md)、[施工笔记](docs/handoff-notes.md)（站点行为、沙箱权限、并发与验收的踩坑经验）、[新机器上手](docs/setup-on-new-machine.md)（**换到新机器/干净系统时第一步跑 `检查环境.cmd` 自检**，再按第 1 节装依赖、配配置、对常见坑）与[站点地图](docs/site-map.md)（从登录到支付每一页的入口、URL、关键 DOM 和项目 id 表）。以当前代码为准；历史实测不代表现行逻辑，也不构成真实操作授权。
 
 ## 入口与施工地图
 
