@@ -14,10 +14,10 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {unlink} from 'node:fs/promises';
 import {chromium} from 'playwright';
-import {SITE, PROJECTS} from './lib/task.mjs';
+import {SITE, PROJECTS, SITE_TIMEZONE} from './lib/task.mjs';
 import {ensureSolver} from './lib/captcha-service.mjs';
 import {hasCredential} from './lib/credential.mjs';
-import {describeDelay, browserOpenAt, formatShanghai, readSiteClockOffset, heartbeatCadenceMs, RELEASE_LEAD_MS} from './lib/schedule.mjs';
+import {describeDelay, browserOpenAt, formatShanghai, readSiteClockOffset, heartbeatCadenceMs, timezoneNotice, RELEASE_LEAD_MS} from './lib/schedule.mjs';
 import {HELP_TEXT, parseCliArgs, validateConfig} from './lib/cli.mjs';
 import {acquireRunLock, createRunState, holdBrowserOpen} from './lib/run-state.mjs';
 import {createBookingFlow} from './lib/booking-flow.mjs';
@@ -125,6 +125,14 @@ try {
     // 原文与目标都记：曾经把 08:00:49 当成“设的 08:00”，光看日志看不出差别（docs/rush-optimization.md 的 A2）。
     原文: values['start-at'] ?? null, 目标: startAt?.label || null
   });
+  // 本机时区不是上海时区时先说清楚：日期、时段、放场时刻和浏览器都按上海时间，
+  // 照着本机时钟看会以为“今天还早”，实际站点那边可能已经过点（docs/setup-on-new-machine.md 第 7 节）。
+  const zone = timezoneNotice();
+  if (zone.differs) {
+    await log('本机时区与站点不同：全程按上海时间运行', {
+      本机时区: zone.local, 站点时区: zone.site, 上海当前时间: zone.shanghaiNow
+    });
+  }
   if (useAutoLogin && !(await hasCredential())) {
     await log('警告：开了 --auto-login 但本机没有保存登录密码，届时仍需人工登录（先运行 保存登录密码.cmd）');
   }
@@ -147,7 +155,7 @@ try {
   }
   shared.context = await chromium.launchPersistentContext(path.join(root, '.browser-profile'), {
     ...(values.browser !== 'chromium' ? {channel: values.browser} : {}),
-    headless: false, viewport: {width: 1440, height: 960}, timezoneId: 'Asia/Shanghai'
+    headless: false, viewport: {width: 1440, height: 960}, timezoneId: SITE_TIMEZONE
   });
   assertActive();
   shared.context.setDefaultTimeout(15000);

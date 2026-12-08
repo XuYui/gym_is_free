@@ -16,6 +16,7 @@
 | Node.js ≥ 22.15 | 运行脚本 |
 | Chrome 或 Edge | 默认用系统装的 Chrome。这台机器没装 Chrome 时：在 `config.local.json` 里写 `"browser": "msedge"`（Windows 自带 Edge），或 `npx playwright install chromium` 后写 `"browser": "chromium"`；命令行也可以直接 `--browser msedge` |
 | Python 3.10+（可选） | 只有想让脚本自动认验证码时才需要，见下文 |
+| 本机时区 | 任意时区都行，不用改系统设置：日期、时段、放场时刻和浏览器都按上海时间（`Asia/Shanghai`）算。本机时区不是上海时区时，`检查环境.cmd` 和启动日志会写出上海当前时间——别照着本机时钟判断"今天还早"，站点那边可能已经过点 |
 
 ## 安装
 

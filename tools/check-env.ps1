@@ -57,6 +57,23 @@ if ($winget) {
   Show 'WARN' '没有 winget（老系统或精简版）' '改用官网下载安装包，见 docs\setup-on-new-machine.md 第 1.2 节'
 }
 
+# —— 时区：脚本全程按上海时间算，本机时区不同只是提示，不用改 ——
+try {
+  $siteZone = [System.TimeZoneInfo]::FindSystemTimeZoneById('China Standard Time')
+  $siteNow = [System.TimeZoneInfo]::ConvertTime((Get-Date), $siteZone)
+} catch {
+  $siteZone = $null
+  $siteNow = $null
+}
+$localZone = (Get-TimeZone).Id
+if ($siteZone -and $localZone -eq $siteZone.Id) {
+  Show 'OK' "时区：$localZone（与站点一致）"
+} elseif ($siteNow) {
+  Show 'WARN' "本机时区是 $localZone，与站点（Asia/Shanghai）不同" ("不用改本机时区：日期、时段、放场时刻与浏览器都按上海时间算，现在上海时间 " + $siteNow.ToString('yyyy-MM-dd HH:mm'))
+} else {
+  Show 'WARN' '读不到站点时区（Asia/Shanghai）' '不影响运行：脚本自己按 UTC+8 换算上海时间'
+}
+
 # —— 硬依赖 ——
 $node = Get-Command node -ErrorAction SilentlyContinue
 if (-not $node) {

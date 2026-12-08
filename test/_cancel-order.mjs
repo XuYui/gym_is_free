@@ -7,6 +7,7 @@ import {autoLogin} from '../lib/login.mjs';
 import {solveSlider} from '../lib/slider.mjs';
 import {loadCredential} from '../lib/credential.mjs';
 import {ORDERS_URL, readOrderTable, parseOrderRow} from '../lib/orders.mjs';
+import {SITE_TIMEZONE} from '../lib/task.mjs';
 
 const [tradeNo, ...extraArgs] = process.argv.slice(2);
 if (extraArgs.length || !/^D\d{6,}$/.test(tradeNo ?? '') || tradeNo !== tradeNo?.trim()) {
@@ -17,7 +18,7 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 setTimeout(() => { console.log('超时退出'); process.exit(3); }, 240000).unref();
 
 const context = await chromium.launchPersistentContext(path.join(root, '.browser-profile'), {
-  channel: 'chrome', headless: false, viewport: {width: 1440, height: 960}, timezoneId: 'Asia/Shanghai'
+  channel: 'chrome', headless: false, viewport: {width: 1440, height: 960}, timezoneId: SITE_TIMEZONE
 });
 context.setDefaultTimeout(20000);
 const page = context.pages()[0] || await context.newPage();

@@ -76,7 +76,7 @@
       </div>
       <p class="hint">多个任务共用一次登录、各占一个标签页同时开抢（最多 4 个）；同一项目的不同时段写成两个任务。
         每个任务里<b>点选时段的先后就是优先级</b>：先抢第一个，没抢到再抢第二个。</p>
-      <label class="field"><span>日期</span>
+      <label class="field"><span>日期（上海时间）</span>
         <input type="text" id="date" value="今天（脚本运行时自动确定）" disabled>
       </label>
       <label class="field" id="companionField" hidden><span>同伴（该项目的必填项，需已在网站同伴管理里添加）</span>
@@ -177,6 +177,11 @@
       .format(new Date()).split(':').map(Number);
     return hour * 60 + minute;
   };
+  const shanghaiText = options => new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Shanghai', ...options}).format(new Date());
+  const shanghaiDateText = () => shanghaiText({year: 'numeric', month: '2-digit', day: '2-digit'});
+  const shanghaiClockText = () => shanghaiText({year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+  /** 控制台开在用户自己的浏览器里：本机时区可能不是上海，照着本机时钟看会以为“今天还早”。 */
+  function showShanghaiNow() { $('date').value = `${shanghaiClockText()}（上海时间，脚本按它定“今天”）`; }
   const windowOf = project => slotWindows[project] ?? {start: '09:00', end: '22:00'};
   const stepOf = project => slotMinutes[project] ?? 60;
 
@@ -499,7 +504,7 @@
     const kv = document.createElement('div');
     kv.className = 'kv';
     const modeText = state.mode === 'dry' ? '只读检查（不选场、不提交）' : state.mode === 'prepare' ? '只填不提交' : '正常预约';
-    kv.textContent = `日期：今天 · 开始方式：${state.startMode === 'scheduled' ? `定时 ${body.tasks[0].startAt}` : '立即'} · 运行方式：${modeText}`
+    kv.textContent = `日期：${shanghaiDateText()}（上海时间） · 开始方式：${state.startMode === 'scheduled' ? `定时 ${body.tasks[0].startAt}` : '立即'} · 运行方式：${modeText}`
       + ($('companionField').hidden ? '' : ` · 同伴：${$('companion').value.trim() || '（本机默认）'}`);
     box.append(kv);
     $('confirm').hidden = false;
@@ -540,11 +545,13 @@
   };
 
   addTask('gym', ['20:00-21:00']);
+  showShanghaiNow();
   render();
   pollState();
   pollLogs();
   setInterval(pollState, 1500);
   setInterval(pollLogs, 800);
+  setInterval(showShanghaiNow, 30000);
 </script>
 </body>
 </html>
