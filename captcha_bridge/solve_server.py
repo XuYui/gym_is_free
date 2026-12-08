@@ -30,6 +30,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 VENDOR = os.path.join(HERE, 'vendor')
 CONFIG_PATH = os.path.join(os.path.dirname(HERE), 'config.local.json')
+if VENDOR not in sys.path:  # 本地缓存优先（仓库不带 vendor/），滑块识别也要用到它
+    sys.path.insert(0, VENDOR)
 
 
 def _project_dir_from_config() -> str:
@@ -322,7 +324,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith('/health'):
             self._send(200, {'ok': True, 'engine': 'yolo+ddddocr+no_puzzle_captcha', 'yoloConf': YOLO_CONF,
-                             'minVotes': MIN_VOTES, 'slider': Handler.slider is not None, 'project': PROJECT_DIR})
+                             'minVotes': MIN_VOTES, 'slider': Handler.slider is not None,
+                             'text': Handler.solver is not None, 'project': PROJECT_DIR})
         else:
             self._send(404, {'ok': False, 'reason': 'not found'})
 
@@ -339,6 +342,10 @@ class Handler(BaseHTTPRequestHandler):
             words = [str(w) for w in req.get('words') or [] if str(w).strip()]
             if not words:
                 self._send(400, {'ok': False, 'reason': '缺少 words'})
+                return
+            if self.solver is None:
+                self._send(503, {'ok': False, 'reason': '文字点选识别不可用：没配识别项目目录'
+                                 '（captchaSolverDir/TEXT_SELECT_CAPTCHA_DIR）或依赖没装'})
                 return
             img = _decode_image(req.get('image') or '')
             result = self.solver.solve(img, words)  # type: ignore[union-attr]
@@ -391,7 +398,11 @@ def main() -> None:
     ap.add_argument('--port', type=int, default=int(os.environ.get('CAPTCHA_SOLVER_PORT', 18775)))
     ap.add_argument('--host', default='127.0.0.1')
     args = ap.parse_args()
-    Handler.solver = Solver()
+    try:
+        Handler.solver = Solver()
+    except Exception as error:  # 没配外部识别目录/依赖没装：只关掉“文字点选”，滑块和人工流程照常
+        Handler.solver = None
+        _log(f'文字点选识别不可用：{error}')
     Handler.slider = _load_slider_solver()
     _log(f'监听 http://{args.host}:{args.port}')
     ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()

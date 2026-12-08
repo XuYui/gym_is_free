@@ -115,7 +115,7 @@ Copy-Item config.local.example.json config.local.json
    ```
 
    这个文件里装着文字点选要的 `ddddocr`、滑块拼图要的 `No-Puzzle-Captcha`，以及 `numpy` / `opencv-python` / `onnxruntime`。仓库不带 `captcha_bridge/vendor/`（本机缓存，约 85MB），装了 pip 版就够。
-2. **一个外部识别项目目录**：里面要有 `src/utils/yolo_onnx.py` 和 `model/best_v3.onnx` 这类文件，把它配到本机 `config.local.json` 的 `captchaSolverDir`（或环境变量 `TEXT_SELECT_CAPTCHA_DIR`）。**没配的话识别服务起不来，文字点选和滑块都会走人工**。
+2. **一个外部识别项目目录**（只有文字点选需要它）：里面要有 `src/utils/yolo_onnx.py` 和 `model/best_v3.onnx` 这类文件，把它配到本机 `config.local.json` 的 `captchaSolverDir`（或环境变量 `TEXT_SELECT_CAPTCHA_DIR`）。**滑块只靠上面的 pip 依赖就自动；没配这个目录时，服务照常启动，只有文字点选转人工**。
 3. 不用手动开服务：脚本按需自己拉起（识别服务端口 `18775`，与老版本的 `18765` 分开）。
 
 ## 目录结构

@@ -55,19 +55,37 @@ npm run check:anchors         # 期望：55 个锚点通过
 
 ## 5. 自动识别验证码（可选；缺了也能正常预约）
 
-> 截图里另一个 agent 问的「识别项目目录」就是这个：识别服务没有它会直接退出，但这只是**可选增强**，缺了走人工。
+> 截图里另一个 agent 问的「识别项目目录」就是这个：只有**文字点选**要它；没有它识别服务照样启动，只是文字验证码转人工。它**不是一个可以直接下载的公开 GitHub 项目**（是作者本机的第三方识别工程），所以别让 agent 去「下载某个仓库」，按 §5.1 由人来提供路径。
 
-两个能力相互独立：
+两个能力相互独立，缺哪个就只影响哪个：
 
-| 能力 | 接口 | 需要什么 |
-| --- | --- | --- |
-| 登录滑块拼图 | `POST /solve-slider` | `No-Puzzle-Captcha` |
-| 提交后的文字点选 | `POST /solve` | `ddddocr` + **外部识别项目目录**（里面要有 `src/utils/yolo_onnx.py` 和 `model/best_v3.onnx`） |
+| 能力 | 接口 | 需要什么 | 缺了会怎样 |
+| --- | --- | --- | --- |
+| 登录滑块拼图 | `POST /solve-slider` | `No-Puzzle-Captcha`（pip 装，或 `captcha_bridge/vendor/` 里的本地副本） | 滑块转人工 |
+| 提交后的文字点选 | `POST /solve` | `ddddocr` + **外部识别项目目录** | 文字点选转人工 |
 
 - 装依赖：`pip install -r captcha_bridge/requirements.txt`（包名取自各自 `dist-info` 的 `Name`；Python 3.10+）。装不上就跳过——不影响人工流程。
-- **外部识别项目目录不在本仓库里**（那是作者本机的第三方工程，也不随仓库分发）。路径用 `TEXT_SELECT_CAPTCHA_DIR` 环境变量或 `config.local.json` 的 `captchaSolverDir` 指定。
-- 拿不到它时的表现：`solve_server.py` 启动时直接报 `没配识别项目目录：设置 TEXT_SELECT_CAPTCHA_DIR 环境变量，或在仓库根目录的 config.local.json 里写 captchaSolverDir…` 并退出；两个验证码都转人工——你在浏览器窗口里拖滑块/点字，脚本在同一次尝试里接着往下走（提交后点不上，站点不会下单，脚本会整条链路重试：`--retries` 默认 6 次，每次换一个空场）。
+- 外部识别目录在哪配：环境变量 `TEXT_SELECT_CAPTCHA_DIR` 或 `config.local.json` 的 `captchaSolverDir`（见 §3）。
+- 没有这个目录时的表现：`/health` 里 `"slider": true, "text": false`；识别服务**照常启动**，`/solve` 回 503 并说明「文字点选识别不可用：没配识别项目目录…」；控制台/日志会写「识别服务没配外部识别目录：文字点选转人工，滑块照常自动」。提交后你要在浏览器里手动点字；点不上站点不会下单，脚本会自动换场重试（`--retries` 默认 6 次），这段人工等待给 120 秒。
 - 识别服务由脚本自己拉起（`--port 18775`），跑完关掉；端口上已有实例时直接复用。
+
+## 5.1 怎么拿到那个外部识别目录
+
+脚本只用它里面的三样东西：`src/utils/yolo_onnx.py`、`model/best_v3.onnx`，以及 pip 装的 `numpy`/`opencv-python`/`onnxruntime`。所以只有三条路：
+
+1. **问作者要一份**（最稳）：那是作者本机的工程，拷到本机任意目录后把路径写进 `config.local.json`：
+   ```json
+   {"captchaSolverDir": "C:\\识别项目\\Text_select_captcha"}
+   ```
+2. **你手上有 `best_v3.onnx` 时自己搭最小版**：需要的就是「加载 onnx → 对整张验证码图出框 → 按 conf 过滤」这几行（`src/utils/yolo_onnx.py` 里的 `YOLO` 类）。没有训练好的权重就凭空复现不了——这条路只适合你确实有这个模型文件。
+3. **不要它**：接受文字点选转人工。本仓库默认就是这条路，其余（登录、滑块、选场、提交、0 元支付）全自动。
+
+配好后自检（不碰真实站点）：
+```powershell
+$env:PYTHONIOENCODING='utf-8'
+python captcha_bridge/solve_server.py --port 18777           # 看日志里“识别结果”一行
+(Invoke-WebRequest http://127.0.0.1:18777/health -UseBasicParsing).Content   # 期待 "text": true
+```
 
 ## 6. 跑起来
 
@@ -92,7 +110,7 @@ npm run reserve -- --help       # 全部参数（--task 多任务、--start-at�
 | --- | --- | --- |
 | 控制台卡片一片白、点一下才显字 | 旧版 `color-scheme: light dark` 在暗色系统下的配色 bug | `git pull` 到 `516d48f` 之后（已修） |
 | `识别服务启动失败（无法执行 python…）` | 没装 Python 或依赖 | 接受转人工；要自动就按 §5 装 |
-| 服务启动即退出：`没配识别项目目录…` | 没配外部识别目录 | 按 §5 配，或接受人工 |
+| 服务在跑，但文字点选总转人工（`/health` 里 `"text": false`） | 没配外部识别目录 | 按 §5.1 配；不配就接受人工，滑块仍自动 |
 | `listen EADDRINUSE`（18776）且退出码 1 | 显式传了 `--port` 且被占 | 不传 `--port`（会自动 +1 往后找）或换端口 |
 | 浏览器起不来 / 找不到 Chrome | 没 Chrome 或没对应通道 | `config.local.json` 写 `"browser": "msedge"`；或 `npx playwright install chromium` |
 | `net::ERR_PROXY_CONNECTION_FAILED` | 系统代理开着但代理服务没起 | 关系统代理再跑 |

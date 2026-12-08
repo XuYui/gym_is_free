@@ -29,8 +29,10 @@ const solver = await ensureSolver({
 try {
   if (solver.status === 'failed') {
     console.log(`跳过识别服务测试：${solver.message}（需要 python + captcha_bridge\\vendor\\ddddocr）`);
-  } else if (!manifest) {
-    // 没有样本就没有标注框可比，跳过核对；下面两条不依赖样本的用例照旧跑。
+  } else if (!manifest || solver.textSolver === false) {
+    // 没有样本就没有标注框可比；服务在跑但没有文字点选能力（没配外部识别目录）时也跳过，下面两条不依赖样本的用例照旧跑。
+    if (!manifest) console.log('跳过识别服务样本核对：本机没有 captcha_bridge\\samples（已 ignore，见 README）。');
+    else console.log('跳过识别服务样本核对：服务在跑，但没配文字点选需要的外部识别目录。');
   } else {
     let checked = 0;
     for (const [file, entry] of Object.entries(manifest)) {
@@ -87,6 +89,7 @@ test('识别服务：端点末尾多一条斜杠也认得（原来 //health 会 
     log: async () => {}
   });
   assert.equal(reused.status, 'already-running', '归一化后应当认出已经有一个健康服务在跑');
+  assert.equal(reused.textSolver, true, '健康服务没报能力位时按“能自动答题”兼容（老服务）');
   assert.equal(typeof reused.stop, 'function');
 });
 
@@ -101,5 +104,20 @@ test('识别服务：python 起不来时返回 failed，不把异常抛给调用
   });
   assert.equal(solver.status, 'failed', '受限环境里 spawn 会同步抛错，也要收成 failed');
   assert.match(solver.message, /识别服务启动失败/);
+  assert.equal(solver.textSolver, false, '服务没起来时不可能自动答文字验证码');
   await solver.stop?.();
+});
+
+test('识别服务没配外部识别目录：/solve 的 503 中文原因要原样带进报错', async t => {
+  const server = createServer((request, response) => {
+    response.writeHead(503, {'content-type': 'application/json'});
+    response.end(JSON.stringify({ok: false, reason: '文字点选识别不可用：没配识别项目目录（captchaSolverDir/TEXT_SELECT_CAPTCHA_DIR）或依赖没装'}));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const endpoint = `http://127.0.0.1:${server.address().port}`;
+  await assert.rejects(
+    askSolver(endpoint, {image: 'data:image/png;base64,AA==', words: ['才', '掉', '席']}),
+    /文字点选识别不可用：没配识别项目目录/
+  );
 });
