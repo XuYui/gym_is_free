@@ -141,6 +141,16 @@ npm run check:anchors    # 检查文档里 #L 行锚点是否还对得上代码
 
 新克隆的仓库里没有 `captcha_bridge/samples`（本机抓的样本）和 `captcha_bridge/vendor`（识别库），用到它们的用例会自己跳过、不算失败；本机没装 Chrome 时浏览器相关用例同样只打印跳过。
 
+## 在别的机器上跑：它会动到什么
+
+- **只写本仓库目录**：`credentials/`（学号 + DPAPI 加密的密码）、`.browser-profile/`（浏览器会话）、`logs/`（现场日志，含 `logs/captcha-solver.log`）、`config.local.json`、`ui/.stop`、`.run-lock`。不写注册表、不装系统服务、不改系统代理、不读别的目录。
+- **只连两处**：场馆站点 `https://ggtypt.nju.edu.cn`（含统一身份认证的 `authserver.nju.edu.cn`）和本机 `127.0.0.1:18775`／`18776`。没有遥测、没有第三方上报。
+- **只在你自己执行时才动的三条命令**：`npm install`（装到 `node_modules/`）、`npx playwright install chromium`（浏览器下载到用户目录，约 150MB）、`pip install -r captcha_bridge/requirements.txt`（装进你的 Python 环境）。
+- **密码**：磁盘上只有 DPAPI 密文，绑"当前 Windows 用户"，换设备或换 Windows 账号都解不开；明文只在运行期间的内存里，日志里也不会出现。所以每台设备都要重新保存一次。
+- **账号安全**：只对**金额 0 元**的订单自动支付（非 0 元会立刻停下）；提交之后出错一律转人工核对、不重复提交；自动登录失败一次就转人工，不会反复试密码把账号试锁。
+- ⚠️ **同一个账号不要在两台设备上同时跑**：同一个浏览器配置在同一账号下会互相踢下线，也可能抢到重复订单。要么轮流用，要么固定在一台上跑。
+- `credentials/` 和 `.browser-profile/` 按凭据对待：不要拷给别人、不要放进共享盘或网盘、不要提交。关闭系统代理后再跑（VPN 关了也要把代理服务关掉，控制台按钮上方也有一行红字提醒）。
+
 ## 什么不会被提交
 
 `credentials/`（账号与加密密码）、`.browser-profile/`（浏览器会话）、`logs/`（现场日志）、`config.local.json`、`.v2-state/`、`test/_*.mjs`（现场探针）、`captcha_bridge/samples|vendor/`、`node_modules/` 都在 `.gitignore` 里。
